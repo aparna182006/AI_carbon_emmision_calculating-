@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Carbon Fleet Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;500&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0d1117;--surface:#161b22;--border:#30363d;
+      --accent:#39d353;--accent2:#58a6ff;--warn:#f0883e;
+      --text:#e6edf3;--muted:#8b949e;--radius:8px;
+    }
+    body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);
+      min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+      padding:36px;width:100%;max-width:520px;box-shadow:0 0 40px rgba(57,211,83,0.06);}
+    header{margin-bottom:28px;}
+    header h1{font-family:'Space Mono',monospace;font-size:1.3rem;color:var(--accent);letter-spacing:-0.5px;}
+    header p{font-size:0.85rem;color:var(--muted);margin-top:4px;}
+    .field{margin-bottom:16px;}
+    label{display:block;font-size:0.78rem;font-weight:500;color:var(--muted);
+      text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;}
+    input,select{width:100%;background:var(--bg);border:1px solid var(--border);
+      border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;
+      font-size:0.9rem;padding:10px 14px;outline:none;transition:border-color 0.2s;}
+    input:focus,select:focus{border-color:var(--accent);}
+    input::placeholder{color:var(--muted);}
+    select option{background:var(--surface);}
+    .hint{font-size:0.72rem;color:var(--muted);margin-top:4px;}
+    button{width:100%;padding:12px;margin-top:8px;background:var(--accent);color:#0d1117;
+      border:none;border-radius:var(--radius);font-family:'Space Mono',monospace;
+      font-size:0.9rem;font-weight:700;cursor:pointer;transition:opacity 0.2s,transform 0.1s;}
+    button:hover{opacity:0.9;}button:active{transform:scale(0.98);}
+    button:disabled{opacity:0.45;cursor:not-allowed;}
+    #result{display:none;margin-top:24px;border-top:1px solid var(--border);padding-top:20px;}
+    .result-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .metric{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:14px;}
+    .metric.full{grid-column:span 2;}
+    .metric-label{font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;}
+    .metric-value{font-family:'Space Mono',monospace;font-size:1.3rem;font-weight:700;margin-top:4px;}
+    .metric-unit{font-size:0.7rem;color:var(--muted);margin-top:2px;}
+    .co2-bar-wrap{height:6px;background:var(--border);border-radius:99px;margin-top:10px;overflow:hidden;}
+    .co2-bar{height:100%;border-radius:99px;background:var(--accent);
+      transition:width 0.8s cubic-bezier(.4,0,.2,1);width:0%;}
+    #error{display:none;margin-top:16px;padding:12px 14px;border:1px solid var(--warn);
+      border-radius:var(--radius);background:rgba(240,136,62,0.08);color:var(--warn);font-size:0.83rem;}
+    .spinner{display:inline-block;width:14px;height:14px;border:2px solid #0d1117;
+      border-top-color:transparent;border-radius:50%;animation:spin 0.7s linear infinite;
+      vertical-align:middle;margin-right:6px;}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+<div class="card">
+  <header>
+    <h1>⚡ Carbon Fleet Tracker</h1>
+    <p>Type any city or place name — no coordinates needed!</p>
+  </header>
+
+  <div class="field">
+    <label>Start Location</label>
+    <input id="start" placeholder="e.g. Chennai, Mumbai, Delhi"/>
+    <div class="hint">Type any city, area, or landmark name</div>
+  </div>
+
+  <div class="field">
+    <label>End Location</label>
+    <input id="end" placeholder="e.g. Bangalore, Pune, Hyderabad"/>
+    <div class="hint">Type any city, area, or landmark name</div>
+  </div>
+
+  <div class="field">
+    <label>Vehicle Type</label>
+    <select id="vehicle">
+      <option value="diesel">🚛 Diesel</option>
+      <option value="petrol">🚗 Petrol</option>
+      <option value="hybrid">🌿 Hybrid</option>
+      <option value="electric">⚡ Electric</option>
+    </select>
+  </div>
+
+  <button id="btn" onclick="calculate()">Calculate Emissions</button>
+  <div id="error"></div>
+
+  <div id="result">
+    <div class="result-grid">
+      <div class="metric">
+        <div class="metric-label">Distance</div>
+        <div class="metric-value" id="r-dist">—</div>
+        <div class="metric-unit">kilometres</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Fuel / Energy</div>
+        <div class="metric-value" id="r-fuel">—</div>
+        <div class="metric-unit" id="r-fuel-unit">litres</div>
+      </div>
+      <div class="metric full">
+        <div class="metric-label">CO₂ Emissions</div>
+        <div class="metric-value" id="r-co2" style="color:var(--accent)">—</div>
+        <div class="metric-unit">kg of CO₂</div>
+        <div class="co2-bar-wrap"><div class="co2-bar" id="co2-bar"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function calculate(){
+  const btn=document.getElementById("btn");
+  const start=document.getElementById("start").value.trim();
+  const end=document.getElementById("end").value.trim();
+  const vehicle=document.getElementById("vehicle").value;
+
+  hideError(); hideResult();
+
+  if(!start||!end){showError("Please enter both start and end locations.");return;}
+
+  btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span>Finding route…';
+
+  try{
+    const res=await fetch("http://127.0.0.1:5000/calculate",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({start,end,vehicle})
+    });
+    const data=await res.json();
+    if(!res.ok){showError(data.error||"Server error. Try again.");return;}
+
+    document.getElementById("r-dist").textContent=data.distance_km.toFixed(1);
+    document.getElementById("r-co2").textContent=data.carbon_emission_kg.toFixed(2);
+    const c=data.consumption;
+    document.getElementById("r-fuel").textContent=c.value.toFixed(2);
+    document.getElementById("r-fuel-unit").textContent=c.unit;
+
+    const pct=Math.min((data.carbon_emission_kg/100)*100,100);
+    const bar=document.getElementById("co2-bar");
+    const color=pct<30?"var(--accent)":pct<60?"var(--accent2)":"var(--warn)";
+    bar.style.background=color;
+    document.getElementById("r-co2").style.color=color;
+    setTimeout(()=>bar.style.width=pct+"%",50);
+    showResult();
+  }catch(e){
+    showError("Could not reach Flask server. Make sure 'python app.py' is running.");
+  }finally{
+    btn.disabled=false;
+    btn.innerHTML="Calculate Emissions";
+  }
+}
+function showError(msg){const el=document.getElementById("error");el.textContent="⚠ "+msg;el.style.display="block";}
+function hideError(){document.getElementById("error").style.display="none";}
+function showResult(){document.getElementById("result").style.display="block";}
+function hideResult(){document.getElementById("result").style.display="none";}
+</script>
+</body>
+</html>
